@@ -122,7 +122,7 @@ fetch('data.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).the
  s.oninput=()=>{stopPlay();render(+s.value)};
  document.getElementById('play').onclick=()=>timer?stopPlay():startPlay();
  document.getElementById('dl').onclick=exportVideo;
- document.getElementById('info').textContent='Yangilangan: '+d.updated.replace('T',' ').slice(0,16)+' (Toshkent) · Modellar: '+d.models.join(', ')+' · Yangilanish: 09:00 va 18:00';
+ document.getElementById('info').textContent='Yangilangan: '+d.updated.replace('T',' ').slice(0,16)+' (Toshkent) · Modellar: '+d.models.join(', ')+' · Yangilanish: 10:10 va 18:10';
  startPlay();
 }).catch(()=>{document.getElementById('title').textContent="Ma'lumot topilmadi. GitHub → Actions → Run workflow bosing."});
 </script></body></html>
