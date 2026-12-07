@@ -1,245 +1,128 @@
 <!DOCTYPE html>
-<html lang="uz">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Meteo Map Uzbekistan</title>
-<script>window.addEventListener("error",function(e){var s=document.getElementById("status");if(s)s.innerText="❌ Xato: "+(e.message||"yuklanmadi")+(e.lineno?" (qator "+e.lineno+")":"");});</script>
-<script src="https://telegram.org/js/telegram-web-app.js" async></script>
+<html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O'zbekiston harorat xaritasi</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#101827;color:#fff;font-family:Arial,sans-serif}
-header{padding:12px 14px;background:#172b45;display:flex;align-items:center;gap:12px}
-header img{width:46px;height:46px;border-radius:50%}
-header h2{margin:0;font-size:19px}
-header p{margin:4px 0 0;font-size:12px;color:#b8c7d9}
-.controls{padding:12px;background:#172b45}
-button{width:100%;border:0;padding:12px;border-radius:9px;font-size:14px;font-weight:bold;cursor:pointer;color:#fff}
-#locBtn{background:#168c54}
-#sendBtn{background:#2876d5;margin-top:8px}
-#refreshBtn{background:#475569;margin-top:8px}
-button:disabled{opacity:.5}
-#map{width:100%;height:58vh;min-height:350px}
-.info{padding:13px;background:#172b45;font-size:13px;line-height:1.7}
-input[type=range]{width:100%}
-.legend{background:rgba(255,255,255,.92);color:#111;padding:6px 8px;border-radius:8px;font-size:11px;line-height:1.35;box-shadow:0 1px 5px rgba(0,0,0,.4)}
-.legend b{display:block;margin-bottom:3px}
-.legend i{display:inline-block;width:16px;height:11px;margin-right:6px;border:1px solid #777;vertical-align:middle}
-.chip{display:inline-block;width:14px;height:14px;border:1px solid #555;vertical-align:middle;margin-right:5px}
-.leaflet-popup-content{font-size:13px;line-height:1.5}
-</style>
-</head>
-<body>
-
-<header>
-  <img src="logo.png" alt="Meteo Kuzatuv" onerror="this.style.display='none'">
-  <div>
-    <h2>🌦 METEO MAP UZBEKISTAN</h2>
-    <p>1–10 dekabr yog‘in prognozi (multimodel, mm) va GPS · v4</p>
-  </div>
-</header>
-
-<div class="controls">
-  <button id="locBtn">📍 LOKATSIYANI ANIQLASH</button>
-  <button id="sendBtn" disabled>📤 LOKATSIYANI BOTGA YUBORISH</button>
-  <button id="refreshBtn">🔄 XARITANI YANGILASH</button>
-</div>
-
-<div id="map"></div>
-
-<div class="info">
-  <div id="status">Xarita yuklanmoqda...</div>
-  <div id="coordinates">Koordinatalar: aniqlanmagan</div>
-  <br>
-  <label>Yog‘in qatlami shaffofligi:</label>
-  <input type="range" id="opacity" min="0" max="100" value="80">
-</div>
-
+*{box-sizing:border-box}body{margin:0;background:#0f1b33;color:#fff;font-family:system-ui,Arial,sans-serif}
+header{padding:14px 16px 8px}h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#8fb4ff;font-size:13px}
+#wrap{position:relative}#map{height:62vh;min-height:360px;background:#cfe0f0}
+.chips{position:absolute;top:10px;right:10px;z-index:1000;display:flex;gap:8px;align-items:center}
+.chip{background:#fff;color:#111;border-radius:10px;padding:6px 12px;font-weight:700;box-shadow:0 1px 4px #0005}
+#date{font-size:15px}#time{font-size:24px}
+.lbl{font:600 11px system-ui;color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;text-align:center;transform:translate(-50%,-50%);position:absolute}
+.panel{padding:12px 16px 24px}#title{font-size:17px;font-weight:700}
+.row{display:flex;gap:10px;align-items:center;margin:10px 0}
+button{background:#2b6cff;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-size:15px}
+input[type=range]{flex:1}
+.bar{height:14px;border-radius:7px;margin-top:6px}.scale{display:flex;justify-content:space-between;font-size:12px;color:#aab}
+#info{font-size:12px;color:#8a97b5;margin-top:10px}
+</style></head><body>
+<header><h1>O'zbekiston harorat xaritasi</h1><p>7 kunlik harorat prognozi · Median (multimodel)</p></header>
+<div id="wrap"><div id="map"></div>
+<div class="chips"><div class="chip" id="date">–</div><div class="chip" id="time">--:--</div></div></div>
+<div class="panel">
+<div id="title">Yuklanmoqda…</div>
+<div class="row"><button id="play">⏸</button><button id="dl">⬇ MP4</button><input id="slider" type="range" min="0" max="0" value="0"></div>
+<div style="font-size:13px;color:#aab">Harorat, °C (3 soatlik o'rtacha)</div>
+<div class="bar" id="bar"></div>
+<div class="scale"><span>-20</span><span>-12</span><span>-4</span><span>0</span><span>4</span><span>12</span><span>20</span></div>
+<div id="info"></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-function startApp(){
-
-const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
-if (tg) { tg.ready(); tg.expand(); }
-
-const SOUTH = 37.18071, WEST = 55.95833, NORTH = 45.62459, EAST = 73.10056;
-const bounds = [[SOUTH, WEST], [NORTH, EAST]];
-const imagePath = 'yogin_overlay.png';
-
-const RAIN_SCALE = [
-  { range: '<1 mm', rgb: [255, 255, 255] },
-  { range: '1–3 mm', rgb: [228, 244, 210] },
-  { range: '3–5 mm', rgb: [195, 232, 174] },
-  { range: '5–10 mm', rgb: [155, 216, 143] },
-  { range: '10–15 mm', rgb: [100, 194, 121] },
-  { range: '15–20 mm', rgb: [47, 165, 100] },
-  { range: '20–30 mm', rgb: [42, 167, 176] },
-  { range: '30–40 mm', rgb: [47, 143, 203] },
-  { range: '40–50 mm', rgb: [34, 96, 173] },
-  { range: '50–70 mm', rgb: [18, 48, 111] }
-];
-
-const map = L.map('map', { zoomControl: true });
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; OpenStreetMap | © @kuzatuv_meteo', maxZoom: 18
-}).addTo(map);
-map.fitBounds(bounds);
-
-const legend = L.control({ position: 'bottomleft' });
-legend.onAdd = function () {
-  const d = L.DomUtil.create('div', 'legend');
-  d.innerHTML = '<b>Yog‘in, mm (1–10.12)</b>' + RAIN_SCALE.map(function (s) {
-    return '<i style="background:rgb(' + s.rgb.join(',') + ')"></i>' + s.range;
-  }).join('<br>');
-  return d;
-};
-legend.addTo(map);
-
-const rainCanvas = document.createElement('canvas');
-const rainCtx = rainCanvas.getContext('2d', { willReadFrequently: true });
-let rainReady = false, rainLayer = null;
-let userLat = null, userLon = null, userMarker = null;
-
-function mercY(lat) {
-  const r = lat * Math.PI / 180;
-  return Math.log(Math.tan(Math.PI / 4 + r / 2));
+const STOPS=[[-20,[58,70,176]],[-12,[63,127,207]],[-4,[140,200,236]],[0,[223,242,240]],[4,[232,238,160]],[12,[243,185,74]],[20,[232,103,42]]];
+function col(t){if(t<=-20)return STOPS[0][1];if(t>=20)return STOPS[6][1];
+ for(let i=0;i<6;i++){const[a,c]=STOPS[i],[b,d]=STOPS[i+1];if(t<=b){const k=(t-a)/(b-a);return c.map((x,j)=>x+(d[j]-x)*k)}}}
+document.getElementById('bar').style.background='linear-gradient(90deg,'+STOPS.map(s=>`rgb(${s[1]})`).join(',')+')';
+const MON=['yan','fev','mar','apr','may','iyn','iyl','avg','sen','okt','noy','dek'],
+ WD=['Yak','Du','Se','Chor','Pay','Jum','Shan'],
+ WDL=['yakshanba','dushanba','seshanba','chorshanba','payshanba','juma','shanba'],
+ MONL=['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
+const map=L.map('map',{zoomControl:true}).setView([41.4,64.5],6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxZoom:12}).addTo(map);
+const REG=[["Qoraqalpog'iston R.",43.5,59],["Xorazm",41.4,60.6],["Navoiy",41.6,64.5],["Buxoro",39.8,64.4],["Samarqand",39.65,66.95],["Qashqadaryo",38.85,65.8],["Surxondaryo",37.9,67.6],["Jizzax",40.1,67.8],["Sirdaryo",40.5,68.8],["Toshkent v.",41.3,69.3],["Namangan",41.0,71.65],["Andijon",40.8,72.4],["Farg'ona",40.35,71.8]];
+let D,overlay,marks=[],timer;
+const p2=n=>String(n).padStart(2,'0'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const merc=l=>Math.log(Math.tan(Math.PI/4+l*Math.PI/360));
+function val(la,lo){const{lats,lons}=D,s=D._v;
+ let fi=(la-lats[0])/(lats[1]-lats[0]),fj=(lo-lons[0])/(lons[1]-lons[0]);
+ if(fi<0||fj<0||fi>lats.length-1||fj>lons.length-1)return null;
+ const i=Math.min(Math.floor(fi),lats.length-2),j=Math.min(Math.floor(fj),lons.length-2),a=fi-i,b=fj-j,n=lons.length;
+ const q=[s[i*n+j],s[i*n+j+1],s[(i+1)*n+j],s[(i+1)*n+j+1]];if(q.some(x=>x==null))return null;
+ return q[0]*(1-a)*(1-b)+q[1]*(1-a)*b+q[2]*a*(1-b)+q[3]*a*b}
+function info(k){const dt=new Date(D.steps[k]),e=new Date(dt.getTime()+3*3600e3);
+ return{time:p2(dt.getHours())+':00',date:dt.getDate()+' '+MON[dt.getMonth()]+', '+WD[dt.getDay()],
+ title:dt.getDate()+'-'+MONL[dt.getMonth()]+', '+WDL[dt.getDay()]+', '+p2(dt.getHours())+':00–'+p2(e.getHours())+':00'}}
+function heat(k){D._v=D.values[k];
+ const W=640,y0=merc(37),y1=merc(46),H=Math.round(W*(y1-y0)/((74-56)*Math.PI/180)),c=document.createElement('canvas');c.width=W;c.height=H;
+ const x=c.getContext('2d'),im=x.createImageData(W,H);
+ for(let py=0;py<H;py++){const y=y1-(y1-y0)*py/(H-1),la=(2*Math.atan(Math.exp(y))-Math.PI/2)*180/Math.PI;
+  for(let px=0;px<W;px++){const lo=56+18*px/(W-1),v=val(la,lo);if(v==null)continue;const r=col(v),o=(py*W+px)*4;im.data[o]=r[0];im.data[o+1]=r[1];im.data[o+2]=r[2];im.data[o+3]=190}}
+ x.putImageData(im,0,0);return c}
+function render(k){const i=info(k);
+ document.getElementById('time').textContent=i.time;document.getElementById('date').textContent=i.date;document.getElementById('title').textContent=i.title;
+ const url=heat(k).toDataURL();
+ if(overlay)overlay.setUrl(url);else overlay=L.imageOverlay(url,[[37,56],[46,74]],{opacity:1}).addTo(map);
+ marks.forEach(m=>map.removeLayer(m));
+ marks=REG.map(r=>{const v=val(r[1],r[2]);return L.marker([r[1],r[2]],{interactive:false,icon:L.divIcon({className:'',iconSize:[0,0],html:`<div class="lbl">${r[0]}${v==null?'':'<br>'+Math.round(v)+'°'}</div>`})}).addTo(map)});
 }
-
-function getRain(lat, lon) {
-  if (!rainReady || !rainCanvas.width) return null;
-  if (lat < SOUTH || lat > NORTH || lon < WEST || lon > EAST) return null;
-  const fx = (lon - WEST) / (EAST - WEST);
-  const fy = (mercY(NORTH) - mercY(lat)) / (mercY(NORTH) - mercY(SOUTH));
-  const x = Math.min(rainCanvas.width - 1, Math.max(0, Math.floor(fx * rainCanvas.width)));
-  const y = Math.min(rainCanvas.height - 1, Math.max(0, Math.floor(fy * rainCanvas.height)));
-  let p = rainCtx.getImageData(x, y, 1, 1).data;
-  if (p[3] < 128) {
-    let found = null;
-    for (let r = 1; r <= 4 && !found; r++) {
-      for (let dy = -r; dy <= r && !found; dy++) for (let dx = -r; dx <= r; dx++) {
-        const xx = x + dx, yy = y + dy;
-        if (xx < 0 || yy < 0 || xx >= rainCanvas.width || yy >= rainCanvas.height) continue;
-        const q = rainCtx.getImageData(xx, yy, 1, 1).data;
-        if (q[3] >= 200) { found = q; break; }
-      }
-    }
-    if (!found) return null;
-    p = found;
-  }
-  let best = null, min = Infinity;
-  for (const s of RAIN_SCALE) {
-    const d = Math.hypot(p[0] - s.rgb[0], p[1] - s.rgb[1], p[2] - s.rgb[2]);
-    if (d < min) { min = d; best = s; }
-  }
-  return best;
+const sl=()=>document.getElementById('slider');
+function startPlay(){if(timer)return;document.getElementById('play').textContent='⏸';
+ timer=setInterval(()=>{sl().value=(+sl().value+1)%D.steps.length;render(+sl().value)},600)}
+function stopPlay(){if(timer){clearInterval(timer);timer=null}document.getElementById('play').textContent='▶'}
+/* ---- MP4 yuklab olish ---- */
+function rr(x,X,Y,w,h,r,f){x.fillStyle=f;x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();x.fill()}
+function loadImg(u){return new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u})}
+async function makeBg(W,MH){const c=document.createElement('canvas');c.width=W;c.height=MH;const x=c.getContext('2d');x.fillStyle='#cfe0f0';x.fillRect(0,0,W,MH);
+ const z=6,n=2**z,tx=lo=>(lo+180)/360*n,ty=la=>{const r=la*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n};
+ const x0=tx(56),x1=tx(74),yt=ty(46),yb=ty(37),jobs=[];
+ for(let i=Math.floor(x0);i<=Math.floor(x1);i++)for(let j=Math.floor(yt);j<=Math.floor(yb);j++)jobs.push(loadImg(`https://tile.openstreetmap.org/${z}/${i}/${j}.png`).then(im=>{if(im)x.drawImage(im,(i-x0)/(x1-x0)*W,(j-yt)/(yb-yt)*MH,W/(x1-x0)+1,MH/(yb-yt)+1)}));
+ await Promise.all(jobs);return c}
+async function exportVideo(){
+ const b=document.getElementById('dl');stopPlay();b.disabled=true;const N=D.steps.length;
+ try{
+  const W=720,y0=merc(37),y1=merc(46),MH=Math.round(W*(y1-y0)/(18*Math.PI/180)),TOP=60,BOT=128,Hh=2*Math.ceil((TOP+MH+BOT)/2);
+  b.textContent='Xarita…';const bg=await makeBg(W,MH),heats=[];
+  for(let k=0;k<N;k++){heats.push(heat(k));if(k%6==0){b.textContent='Tayyorlanmoqda '+Math.round(k/N*100)+'%';await sleep(0)}}
+  const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d');
+  const draw=k=>{D._v=D.values[k];const i=info(k);
+   x.fillStyle='#0f1b33';x.fillRect(0,0,W,Hh);x.textAlign='left';
+   x.fillStyle='#fff';x.font='bold 22px system-ui,Arial';x.fillText("O'zbekiston harorat xaritasi",14,28);
+   x.fillStyle='#8fb4ff';x.font='13px system-ui,Arial';x.fillText('7 kunlik harorat prognozi · Median (multimodel)',14,48);
+   x.drawImage(bg,0,TOP);x.drawImage(heats[k],0,TOP,W,MH);
+   x.textAlign='center';x.lineJoin='round';x.lineWidth=3;x.strokeStyle='#fff';x.fillStyle='#111';
+   REG.forEach(r=>{const px=(r[2]-56)/18*W,py=TOP+(y1-merc(r[1]))/(y1-y0)*MH,v=val(r[1],r[2]);
+    x.font='bold 11px system-ui,Arial';x.strokeText(r[0],px,py);x.fillText(r[0],px,py);
+    if(v!=null){x.font='bold 13px system-ui,Arial';x.strokeText(Math.round(v)+'°',px,py+14);x.fillText(Math.round(v)+'°',px,py+14)}});
+   x.font='bold 30px system-ui,Arial';const tw=x.measureText(i.time).width+24;rr(x,W-12-tw,TOP+12,tw,46,10,'#fff');x.fillStyle='#111';x.fillText(i.time,W-12-tw/2,TOP+45);
+   x.font='bold 17px system-ui,Arial';const dw=x.measureText(i.date).width+24;rr(x,W-12-tw-8-dw,TOP+12,dw,46,10,'#fff');x.fillStyle='#111';x.fillText(i.date,W-12-tw-8-dw/2,TOP+42);
+   const by=TOP+MH;x.textAlign='left';x.fillStyle='#fff';x.font='bold 18px system-ui,Arial';x.fillText(i.title,14,by+28);
+   x.fillStyle='#2a3a5e';x.fillRect(14,by+42,W-28,6);x.fillStyle='#f3b94a';x.fillRect(14,by+42,(W-28)*(k+1)/N,6);
+   const g=x.createLinearGradient(14,0,W-14,0);STOPS.forEach(s=>g.addColorStop((s[0]+20)/40,`rgb(${s[1]})`));x.fillStyle=g;x.fillRect(14,by+78,W-28,12);
+   x.fillStyle='#aab';x.font='12px system-ui,Arial';x.fillText('Harorat, °C (3 soatlik o\'rtacha)',14,by+68);x.textAlign='center';
+   STOPS.forEach(s=>x.fillText(s[0],14+(W-28)*(s[0]+20)/40,by+106))};
+  draw(0);
+  const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
+  const mt=window.MediaRecorder&&types.find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mt)throw new Error("Bu brauzer video yozishni qo'llamaydi. Chrome'ni yangilang.");
+  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:4e6}),ch=[];
+  rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};const done=new Promise(r=>rec.onstop=r);
+  rec.start();
+  for(let k=0;k<N;k++){draw(k);b.textContent='Yozilmoqda '+Math.round((k+1)/N*100)+'%';await sleep(k==N-1?900:450)}
+  rec.stop();await done;
+  const ext=mt.includes('mp4')?'mp4':'webm',a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(ch,{type:mt.split(';')[0]}));a.download='harorat-xaritasi.'+ext;document.body.appendChild(a);a.click();a.remove();
+  if(ext=='webm')alert("Bu brauzer MP4 yoza olmadi, WebM saqlandi. MP4 uchun yangi Chrome ishlating.");
+ }catch(e){alert(e.message||e)}
+ finally{b.disabled=false;b.textContent='⬇ MP4';render(+sl().value);startPlay()}
 }
-
-function popupHtml(lat, lon, title) {
-  const r = getRain(lat, lon);
-  let rainTxt;
-  if (!rainReady) rainTxt = 'yuklanmoqda...';
-  else if (!r) rainTxt = '<b>aniqlanmagan</b> (O‘zbekiston hududidan tashqarida)';
-  else rainTxt = '<span class="chip" style="background:rgb(' + r.rgb.join(',') + ')"></span><b>' + r.range + '</b>';
-  return '📍 ' + title + '<br>Koordinata: ' + lat.toFixed(5) + ', ' + lon.toFixed(5) +
-         '<br>🌧 Kutilayotgan yog‘in (1–10 dekabr): ' + rainTxt;
-}
-
-function refreshUserPopup() {
-  if (userMarker && userLat !== null) userMarker.setPopupContent(popupHtml(userLat, userLon, 'Sizning joylashuvingiz'));
-}
-
-function loadRainPixels(url) {
-  rainReady = false;
-  const img = new Image();
-  img.onload = function () {
-    rainCanvas.width = img.naturalWidth;
-    rainCanvas.height = img.naturalHeight;
-    rainCtx.clearRect(0, 0, rainCanvas.width, rainCanvas.height);
-    rainCtx.drawImage(img, 0, 0);
-    rainReady = true;
-    refreshUserPopup();
-  };
-  img.onerror = function () { rainReady = false; };
-  img.src = url;
-}
-
-function loadRainMap() {
-  if (rainLayer) map.removeLayer(rainLayer);
-  const url = imagePath + '?v=' + Date.now();
-  rainLayer = L.imageOverlay(url, bounds, {
-    opacity: document.getElementById('opacity').value / 100,
-    interactive: false
-  });
-  rainLayer.on('load', function () { document.getElementById('status').innerText = '✅ Yog‘in xaritasi yuklandi'; });
-  rainLayer.on('error', function () { document.getElementById('status').innerText = '❌ yogin_overlay.png topilmadi. Fayl index.html bilan bir papkada bo‘lsin.'; });
-  rainLayer.addTo(map);
-  loadRainPixels(url);
-}
-loadRainMap();
-
-document.getElementById('opacity').addEventListener('input', function () {
-  if (rainLayer) rainLayer.setOpacity(this.value / 100);
-});
-
-map.on('click', function (e) {
-  L.popup().setLatLng(e.latlng).setContent(popupHtml(e.latlng.lat, e.latlng.lng, 'Tanlangan nuqta')).openOn(map);
-});
-
-document.getElementById('locBtn').addEventListener('click', function () {
-  if (!navigator.geolocation) { alert('Telefon GPS xizmatini qo‘llab-quvvatlamaydi'); return; }
-  document.getElementById('status').innerText = '📡 Joylashuv aniqlanmoqda...';
-  navigator.geolocation.getCurrentPosition(function (pos) {
-    userLat = pos.coords.latitude; userLon = pos.coords.longitude;
-    document.getElementById('coordinates').innerText =
-      'Latitude: ' + userLat.toFixed(5) + ' | Longitude: ' + userLon.toFixed(5);
-    if (userMarker) map.removeLayer(userMarker);
-    userMarker = L.marker([userLat, userLon]).addTo(map);
-    userMarker.bindPopup(popupHtml(userLat, userLon, 'Sizning joylashuvingiz'), { autoPan: true }).openPopup();
-    map.setView([userLat, userLon], 10);
-    document.getElementById('status').innerText = '✅ Lokatsiya muvaffaqiyatli aniqlandi';
-    document.getElementById('sendBtn').disabled = false;
-  }, function (err) {
-    let m = 'Lokatsiyani aniqlab bo‘lmadi';
-    if (err.code === 1) m = 'Lokatsiya ruxsati berilmadi';
-    if (err.code === 2) m = 'GPS signali mavjud emas';
-    if (err.code === 3) m = 'GPS so‘rovi vaqti tugadi';
-    document.getElementById('status').innerText = '❌ ' + m;
-  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
-});
-
-document.getElementById('sendBtn').addEventListener('click', function () {
-  if (userLat === null) return;
-  const r = getRain(userLat, userLon);
-  const rangeTxt = r ? r.range : 'aniqlanmagan';
-  const data = { type: 'user_location', latitude: userLat, longitude: userLon,
-                 precipitation_range: rangeTxt, period: '1-10 dekabr', accuracy: 'GPS',
-                 time: new Date().toISOString() };
-  if (tg && tg.initData) {
-    tg.sendData(JSON.stringify(data));
-    document.getElementById('status').innerText = '✅ Lokatsiya botga yuborildi';
-  } else {
-    const text = userLat + ', ' + userLon + ' | Yog‘in: ' + rangeTxt;
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { alert('Nusxalandi: ' + text); });
-    else alert('Koordinatalar: ' + text);
-  }
-});
-
-document.getElementById('refreshBtn').addEventListener('click', loadRainMap);
-
-}
-(function(){
-  var css=['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css','https://unpkg.com/leaflet@1.9.4/dist/leaflet.css','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css'];
-  var js=['https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js','https://unpkg.com/leaflet@1.9.4/dist/leaflet.js','https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js'];
-  var ci=0;(function addCss(){var l=document.createElement('link');l.rel='stylesheet';l.href=css[ci];l.onerror=function(){ci++;if(ci<css.length)addCss();};document.head.appendChild(l);})();
-  function next(i){
-    if(i>=js.length){document.getElementById('status').innerText='❌ Xarita kutubxonasi (Leaflet) yuklanmadi. Internetni tekshiring.';return;}
-    var s=document.createElement('script');s.src=js[i];
-    s.onload=function(){ if(window.L){startApp();} else {next(i+1);} };
-    s.onerror=function(){next(i+1);};
-    document.head.appendChild(s);
-  }
-  next(0);
-  setTimeout(function(){var s=document.getElementById('status');if(s&&s.innerText.indexOf('yuklanmoqda')>=0)s.innerText='⚠️ Xarita 8 soniyada ishga tushmadi. Sahifani yangilang.';},8000);
-})();
-</script>
-</body>
-</html>
+fetch('data.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+ D=d;const s=sl();s.max=d.steps.length-1;
+ const now=Date.now();let k=0;d.steps.forEach((t,i)=>{if(new Date(t).getTime()<=now)k=i});s.value=k;render(k);
+ s.oninput=()=>{stopPlay();render(+s.value)};
+ document.getElementById('play').onclick=()=>timer?stopPlay():startPlay();
+ document.getElementById('dl').onclick=exportVideo;
+ document.getElementById('info').textContent='Yangilangan: '+d.updated.replace('T',' ').slice(0,16)+' (Toshkent) · Modellar: '+d.models.join(', ')+' · Yangilanish: 09:00 va 18:00';
+ startPlay();
+}).catch(()=>{document.getElementById('title').textContent="Ma'lumot topilmadi. GitHub → Actions → Run workflow bosing."});
+</script></body></html>
