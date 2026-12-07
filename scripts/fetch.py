@@ -5,9 +5,14 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Asia/Tashkent")
-LATS = [37 + 1.5 * i for i in range(7)]      # 37 .. 46
-LONS = [56 + 1.5 * j for j in range(13)]     # 56 .. 74
+# 0.5 daraja (~55 km) panjara: Farg'ona vodiysi kabi tog' bilan o'ralgan hududlar
+# katta katakli (1.5) panjarada tog'dagi sovuq nuqtalar bilan "aralashib" ketardi.
+STEP = 0.5
+R = round(1.5 / STEP)                         # OpenWeather uchun siyrak (1.5) panjara nisbati
+LATS = [round(37 + STEP * i, 2) for i in range(int(9 / STEP) + 1)]    # 37 .. 46
+LONS = [round(56 + STEP * j, 2) for j in range(int(18 / STEP) + 1)]   # 56 .. 74
 PTS = [(a, o) for a in LATS for o in LONS]
+CH = 100                                      # bitta so'rovdagi nuqtalar soni
 MODELS = ["ecmwf_ifs025", "ecmwf_aifs025_single", "icon_global", "gfs_global"]
 DAYS = 7
 now = datetime.now(TZ)
@@ -31,22 +36,26 @@ def get(url, tries=5):
 
 for m in MODELS:
     try:
-        url = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
-               "&hourly=temperature_2m&models=%s&timezone=Asia%%2FTashkent"
-               "&start_date=%s&end_date=%s") % (
-            ",".join(str(p[0]) for p in PTS), ",".join(str(p[1]) for p in PTS), m,
-            day0.date(), (day0 + timedelta(days=DAYS - 1)).date())
-        res = get(url)
-        if isinstance(res, dict):
-            res = [res]
         grid = [[None] * len(PTS) for _ in STEPS]
-        for pi, r in enumerate(res):
-            h = r["hourly"]
-            t = h.get("temperature_2m") or next(v for k, v in h.items() if k.startswith("temperature_2m"))
-            for si in range(len(STEPS)):
-                v = [x for x in t[si * 3:si * 3 + 3] if x is not None]
-                if v:
-                    grid[si][pi] = sum(v) / len(v)
+        for c0 in range(0, len(PTS), CH):
+            chunk = PTS[c0:c0 + CH]
+            url = ("https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s"
+                   "&hourly=temperature_2m&models=%s&timezone=Asia%%2FTashkent"
+                   "&start_date=%s&end_date=%s") % (
+                ",".join(str(p[0]) for p in chunk), ",".join(str(p[1]) for p in chunk), m,
+                day0.date(), (day0 + timedelta(days=DAYS - 1)).date())
+            res = get(url)
+            if isinstance(res, dict):
+                res = [res]
+            for k, r in enumerate(res):
+                pi = c0 + k
+                h = r["hourly"]
+                t = h.get("temperature_2m") or next(v for kk, v in h.items() if kk.startswith("temperature_2m"))
+                for si in range(len(STEPS)):
+                    v = [x for x in t[si * 3:si * 3 + 3] if x is not None]
+                    if v:
+                        grid[si][pi] = sum(v) / len(v)
+            time.sleep(1)
         members[m] = grid
         print("OK", m)
     except Exception as e:
@@ -65,7 +74,9 @@ if key:
         key = ""
     except Exception as e:
         print("OWM tekshiruv xato", e)
-    for pi, (la, lo) in enumerate(PTS if key else []):
+    CPI = [pi for pi, (la, lo) in enumerate(PTS) if LATS.index(la) % R == 0 and LONS.index(lo) % R == 0]
+    for pi in (CPI if key else []):
+        la, lo = PTS[pi]
         try:
             r = get("https://api.openweathermap.org/data/2.5/forecast?lat=%s&lon=%s&units=metric&appid=%s" % (la, lo, key))
             for it in r["list"]:
@@ -78,6 +89,20 @@ if key:
             print("OWM xato", la, lo, e)
         time.sleep(1.1)
     if ok:
+        # siyrak (1.5) nuqtalardan zich panjaraga bilinear interpolyatsiya
+        nlo = len(LONS)
+        ci_max, cj_max = (len(LATS) - 1) // R, (nlo - 1) // R
+        for si in range(len(STEPS)):
+            g = grid[si]
+            for i in range(len(LATS)):
+                for j in range(nlo):
+                    if i % R == 0 and j % R == 0:
+                        continue
+                    ci, cj = min(i // R, ci_max - 1), min(j // R, cj_max - 1)
+                    a, b = (i - ci * R) / R, (j - cj * R) / R
+                    q = [g[(ci * R) * nlo + cj * R], g[(ci * R) * nlo + (cj + 1) * R],
+                         g[((ci + 1) * R) * nlo + cj * R], g[((ci + 1) * R) * nlo + (cj + 1) * R]]
+                    g[i * nlo + j] = None if None in q else q[0] * (1 - a) * (1 - b) + q[1] * (1 - a) * b + q[2] * a * (1 - b) + q[3] * a * b
         members["openweather"] = grid
         print("OK openweather", ok)
 else:
