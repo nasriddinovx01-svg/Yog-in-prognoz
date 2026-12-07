@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Meteo Map Uzbekistan</title>
+<title>7 kunlik ob-havo prognozi</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0f1b33;color:#fff;font-family:system-ui,Arial,sans-serif}
@@ -31,7 +31,7 @@ header{padding:8px 12px 6px}#logo{width:32px;height:32px}#ttl{font-weight:700;fo
 .pin{position:absolute;transform:translate(-50%,-100%);margin-top:-8px;background:#2b6cff;color:#fff;border-radius:12px;padding:5px 10px;font:700 13px system-ui;white-space:nowrap;box-shadow:0 3px 10px #0008;animation:bob 1.4s ease-in-out infinite}
 .pin:after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#2b6cff}.pin b{font-size:17px;margin-left:8px;color:#ffe08a}@keyframes bob{50%{margin-top:-14px}}
 </style></head><body>
-<header><img id="logo" src="logo.png" alt="" onerror="this.remove()"><div><div id="ttl">METEO MAP UZBEKISTAN</div><div id="sub">Haftalik harorat prognozi · Ko'p modelli prognoz</div></div></header>
+<header><img id="logo" src="logo.png" alt="" onerror="this.style.visibility='hidden'"><div><div id="ttl">7 KUNLIK OB-HAVO PROGNOZI</div><div id="sub">Harorat xaritasi · Ko'p modelli prognoz</div></div></header>
 <div class="tb"><button id="loc" title="Lokatsiyamni yuborish">📍</button><div class="sw"><input id="q" type="search" placeholder="Mahalla, qishloq yoki shahar qidiring…" autocomplete="off"><div id="sr"></div></div><button id="dl" title="Butun O'zbekiston">⬇ MP4<small>butun O'zbekiston</small></button></div>
 <div id="wrap"><div id="map"></div>
 <div class="chips"><div class="chip" id="date">–</div><div class="chip" id="time">--:--</div></div></div>
@@ -118,23 +118,24 @@ qi.oninput=()=>{clearTimeout(qt);const v=qi.value.trim();if(v.length<3){sr.inner
 /* ---- MP4 yuklab olish ---- */
 function rr(x,X,Y,w,h,r,f){x.fillStyle=f;x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath();x.fill()}
 function loadImg(u){return new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u})}
-async function makeBg(W,MH){const c=document.createElement('canvas');c.width=W;c.height=MH;const x=c.getContext('2d');x.fillStyle='#cfe0f0';x.fillRect(0,0,W,MH);
- const z=6,n=2**z,tx=lo=>(lo+180)/360*n,ty=la=>{const r=la*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n};
+async function makeBg(W,MH,S){const c=document.createElement('canvas');c.width=W*S;c.height=MH*S;const x=c.getContext('2d');x.scale(S,S);x.imageSmoothingQuality='high';x.fillStyle='#cfe0f0';x.fillRect(0,0,W,MH);
+ const z=7,n=2**z,tx=lo=>(lo+180)/360*n,ty=la=>{const r=la*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n};
  const x0=tx(56),x1=tx(74),yt=ty(46),yb=ty(37),jobs=[];
  for(let i=Math.floor(x0);i<=Math.floor(x1);i++)for(let j=Math.floor(yt);j<=Math.floor(yb);j++)jobs.push(loadImg(`https://tile.openstreetmap.org/${z}/${i}/${j}.png`).then(im=>{if(im)x.drawImage(im,(i-x0)/(x1-x0)*W,(j-yt)/(yb-yt)*MH,W/(x1-x0)+1,MH/(yb-yt)+1)}));
  await Promise.all(jobs);return c}
 async function exportVideo(){
  const b=document.getElementById('dl');stopPlay();b.disabled=true;const N=D.steps.length;
  try{
-  const W=720,y0=merc(37),y1=merc(46),MH=Math.round(W*(y1-y0)/(18*Math.PI/180)),TOP=60,BOT=128,Hh=2*Math.ceil((TOP+MH+BOT)/2);
-  b.textContent='Xarita…';const bg=await makeBg(W,MH),bim=await loadImg('border.png'),heats=[];
+  const S=2,W=720,y0=merc(37),y1=merc(46),MH=Math.round(W*(y1-y0)/(18*Math.PI/180)),TOP=60,BOT=128,Hh=2*Math.ceil((TOP+MH+BOT)/2);
+  b.textContent='Xarita…';const bg=await makeBg(W,MH,S),bim=await loadImg('border.png'),lg=await loadImg('logo.png'),heats=[];
   for(let k=0;k<N;k++){heats.push(heat(k));if(k%6==0){b.textContent='Tayyorlanmoqda '+Math.round(k/N*100)+'%';await sleep(0)}}
-  const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const x=cv.getContext('2d');
+  const cv=document.createElement('canvas');cv.width=W*S;cv.height=Hh*S;const x=cv.getContext('2d',{alpha:false});x.scale(S,S);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
   const draw=k=>{D._v=D.values[k];const i=info(k);
    x.fillStyle='#0f1b33';x.fillRect(0,0,W,Hh);x.textAlign='left';
-   x.fillStyle='#fff';x.font='bold 22px system-ui,Arial';x.fillText("METEO MAP UZBEKISTAN",14,28);
-   x.fillStyle='#8fb4ff';x.font='13px system-ui,Arial';x.fillText("Haftalik harorat prognozi · Ko'p modelli prognoz",14,48);
-   x.drawImage(bg,0,TOP);x.drawImage(heats[k],0,TOP,W,MH);if(bim)x.drawImage(bim,0,TOP,W,MH);
+   x.fillStyle='#fff';x.font='bold 22px system-ui,Arial';x.fillText("7 KUNLIK OB-HAVO PROGNOZI",70,28);
+   x.fillStyle='#8fb4ff';x.font='13px system-ui,Arial';x.fillText("Harorat xaritasi · Ko'p modelli prognoz",70,48);
+   if(lg){const r=Math.min(44/lg.width,44/lg.height);x.drawImage(lg,14+(44-lg.width*r)/2,8+(44-lg.height*r)/2,lg.width*r,lg.height*r)}
+   x.drawImage(bg,0,TOP,W,MH);x.drawImage(heats[k],0,TOP,W,MH);if(bim)x.drawImage(bim,0,TOP,W,MH);
    x.textAlign='center';x.font='bold 10px system-ui,Arial';x.lineWidth=3;x.strokeStyle='#fff';x.fillStyle='#222';heats[k].iso.forEach(r=>{const px=(r[1]-56)/18*W,py=TOP+(y1-merc(r[0]))/(y1-y0)*MH;x.strokeText(r[2],px,py+3);x.fillText(r[2],px,py+3)});
    x.textAlign='center';x.lineJoin='round';x.lineWidth=3;x.strokeStyle='#fff';x.fillStyle='#111';
    REG.forEach(r=>{const px=(r[2]-56)/18*W,py=TOP+(y1-merc(r[1]))/(y1-y0)*MH,v=val(r[1],r[2]);
@@ -148,10 +149,10 @@ async function exportVideo(){
    x.fillStyle='#aab';x.font='12px system-ui,Arial';x.fillText('Harorat, °C (3 soatlik o\'rtacha)',14,by+68);x.textAlign='center';
    for(let c=-20;c<=20;c+=4)x.fillText(c,14+(W-28)*(c+20)/40,by+106)};
   draw(0);
-  const types=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
+  const types=['video/mp4;codecs=avc1.640033','video/mp4;codecs=avc1.4D0033','video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm'];
   const mt=window.MediaRecorder&&types.find(t=>MediaRecorder.isTypeSupported(t));
   if(!mt)throw new Error("Bu brauzer video yozishni qo'llamaydi. Chrome'ni yangilang.");
-  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:4e6}),ch=[];
+  const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mt,videoBitsPerSecond:20e6}),ch=[];
   rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};const done=new Promise(r=>rec.onstop=r);
   rec.start();
   for(let k=0;k<N;k++){draw(k);b.textContent='Yozilmoqda '+Math.round((k+1)/N*100)+'%';await sleep(k==N-1?900:450)}
